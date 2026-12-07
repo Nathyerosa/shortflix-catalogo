@@ -130,7 +130,7 @@ export function createWebCommerce({loadProduct,createCard,show}){
    finally{loading=false;}
   });
  }
- async function route(path){
+ async function route(path,{focusSearch=false}={}){
   if(!['/assistir','/minhas-compras','/checkout'].includes(path))return false;
   checkoutDialog.close();clearTimeout(checkoutTimer);stopPlayers();const version=++revision;show('web-commerce');section.replaceChildren(node('h1',path==='/assistir'?'Assistir na Shortflix':path==='/checkout'?'Seu PIX':'Minhas compras'));
   try{
@@ -143,6 +143,7 @@ export function createWebCommerce({loadProduct,createCard,show}){
     const searchLabel=node('label','Pesquisar nas séries disponíveis');searchLabel.className='watch-search';
     const search=document.createElement('input');search.type='search';search.placeholder='Nome da série';search.maxLength=160;search.autocomplete='off';searchLabel.append(search);
     requestEntry.append(requestCopy,searchLabel,requestButton);section.append(requestEntry);
+    if(focusSearch)search.focus();
     const cards=[],normalize=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pt-BR').trim();
     const searchStatus=node('p','');searchStatus.className='watch-search-status';searchStatus.setAttribute('role','status');searchStatus.hidden=true;let loaded=false;
     function filterCards(){const query=normalize(search.value);let visible=0;for(const row of cards){row.card.hidden=!normalize(row.title).includes(query);if(!row.card.hidden)visible++;}searchStatus.hidden=!loaded||!query;searchStatus.textContent=visible?'Encontradas: '+visible:'Nenhuma série disponível com esse nome.';}
