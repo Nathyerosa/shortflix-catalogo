@@ -284,6 +284,7 @@
     "mini_9166994be1dd": "dublado",
     "mini_917425793d27": "dublado",
     "mini_9190145e473e": "legendado",
+    "mini_9272458f250e": "dublado",
     "mini_92e5f1e6c51c": "legendado",
     "mini_92ee28ad4bb1": "legendado",
     "mini_932f771c4c10": "legendado",
@@ -650,6 +651,7 @@
     "mini_91625dfe8fd3": "APÓS AS PROVAÇÕES CRUÉIS DO ALFA",
     "mini_9166994be1dd": "O PRÍNCIPE QUE CUREI ME PISOU. RENASCIDA, CASEI COM O REGENTE E GANHEI AMOR E FORTUNA!",
     "mini_917425793d27": "DEPOIS DE FICAR CEGA, DORMI COM O MELHOR AMIGO DO MEU NAMORADO",
+    "mini_9272458f250e": "SUA FILHA SECRETA O ESCOLHEU PRIMEIRO",
     "mini_93b5b3fa99b4": "A LÁGRIMA DA SEREIA",
     "mini_9506d46e9a10": "A Guardiã do Duque Amaldiçoado",
     "mini_953e6ccfc842": "A LUNA QUE ROMPEU O VÍNCULO",
@@ -731,6 +733,7 @@
   },
   "excluded": {
     "mini_08c21b7a6f09": true,
+    "mini_1688f0dc07ed": true,
     "mini_2177ae3ee2af": true,
     "mini_29dc779365f6": true,
     "mini_3deec0b8ab54": true,
