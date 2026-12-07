@@ -1,4 +1,4 @@
-import {createWebCommerce} from './web-commerce.js?v=20261207-watch-search-tab';
+import {createWebCommerce} from './web-commerce.js?v=20261207-watch-search-layout';
 import {normalize, money, prepareIndex, filterIndex, telegramUrl, whatsappUrl, bannerUrl, languageLabel,catalogDataPath} from "./catalog-core.js?v=20261122-watch-search-newest-v3";
 import {createHome} from "./home.js?v=20261122-watch-search-newest-v3";
 import {emptyCorrections,fetchCorrections,applyCorrections} from "./language-overrides.js?v=20261122-watch-search-newest-v3";
@@ -187,7 +187,7 @@ async function detail(id,token) {
 function show(screen) {
   (screen==='home'?$('#home-catalog-results'):$('#catalog-screen')).append(catalogResults);
   for(const [id,name]of [["home","home"],["catalog-screen","catalog"],["support-screen","support"],["account-screen","account"],["web-commerce-screen","web-commerce"]])$("#"+id).hidden=name!==screen;
-  const navPage=screen==='web-commerce'?(location.hash.startsWith('#/minhas-compras')?'purchases':location.hash==='#/assistir?pesquisar'?'watch-search':'watch'):(screen==='detail'?'catalog':screen);
+  const navPage=screen==='web-commerce'?(location.hash.startsWith('#/minhas-compras')?'purchases':'watch'):(screen==='detail'?'catalog':screen);
   document.querySelectorAll("[data-nav]").forEach(link=>{if(link.dataset.nav===navPage)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});
   activePage=screen;window.scrollTo({top:0,behavior:"instant"});$("#main").focus({preventScroll:true});
 }
