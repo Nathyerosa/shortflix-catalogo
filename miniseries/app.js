@@ -240,7 +240,7 @@ function route() {
     if(channelFilter!==requestedChannel){
       channelFilter=requestedChannel;
       catalogInitialized=false;
-      document.querySelectorAll('[data-channel]').forEach(button=>{
+      catalogResults.querySelectorAll('[data-channel]').forEach(button=>{
         button.setAttribute('aria-pressed',String(button.dataset.channel===channelFilter));
       });
     }
