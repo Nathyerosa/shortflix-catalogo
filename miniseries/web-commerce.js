@@ -2,7 +2,7 @@ import {createCheckoutDialog} from './checkout-dialog.js?v=20261114';
 import {webRequest} from './web-account.js?v=20261112-production-preparation';
 
 // Provider credentials and payment confirmation remain exclusively server-side.
-export function createWebCommerce({loadProduct,createCard,show}){
+export function createWebCommerce({loadProduct,createCard,show,orderProductIds}){
  let revision=0,playerTimers=[],checkoutTimer=null;
  const section=document.createElement('section');section.id='web-commerce-screen';section.className='screen';section.hidden=true;
  document.querySelector('#main').append(section);
@@ -149,10 +149,11 @@ export function createWebCommerce({loadProduct,createCard,show}){
     function filterCards(){const query=normalize(search.value);let visible=0;for(const row of cards){row.card.hidden=!normalize(row.title).includes(query);if(!row.card.hidden)visible++;}searchStatus.hidden=!loaded||!query;searchStatus.textContent=visible?'Encontradas: '+visible:'Nenhuma série disponível com esse nome.';}
     search.addEventListener('input',filterCards);
     const data=await webRequest('/products/web');
+    const productIds=await orderProductIds(data.product_ids);
     if(version!==revision)return true;
     const grid=document.createElement('div');grid.className='catalog';section.append(searchStatus,grid);
     if(!data.product_ids.length)section.append(node('p','Novas minisséries para assistir aqui em breve. O catálogo completo continua no Telegram.'));
-    for(const id of data.product_ids){const item=await loadProduct(id);if(version!==revision)return true;const card=createCard(item);cards.push({title:item.title,card});grid.append(card);filterCards();}
+    for(const id of productIds){const item=await loadProduct(id);if(version!==revision)return true;const card=createCard(item);cards.push({title:item.title,card});grid.append(card);filterCards();}
     loaded=true;filterCards();
    }else if(path==='/minhas-compras'){
     const data=await webRequest('/purchases');if(version!==revision)return true;

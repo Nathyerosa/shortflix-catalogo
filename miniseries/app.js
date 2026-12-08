@@ -1,4 +1,4 @@
-import {createWebCommerce} from './web-commerce.js?v=20261208-resume-pix';
+import {createWebCommerce} from './web-commerce.js?v=20261208-newest-catalog';
 import {normalize, money, prepareIndex, filterIndex, telegramUrl, whatsappUrl, bannerUrl, languageLabel,catalogDataPath} from "./catalog-core.js?v=20261030-recent";
 import {emptyCorrections,fetchCorrections,applyCorrections} from "./language-overrides.js?v=20261104-exclusions";
 import {createWebAccount,webRequest} from "./web-account.js?v=20261208-cart-all-titles";
@@ -351,9 +351,17 @@ window.addEventListener('shortflix:account-change',()=>{
 window.addEventListener('storage',event=>{if(activePage==='list'&&event.key===listKey())renderList();});
 window.addEventListener('shortflix:checkout',()=>closeSeries(false));
 window.addEventListener('shortflix:open-owned-purchase',()=>closeSeries(false));
-const commerce=createWebCommerce({createCard:card,show,loadProduct:async id=>{
- await ensureIndex();const entry=byId.get(id);if(!entry)throw Error('Unavailable');return (await resolveItems([entry]))[0];
-}});
+const commerce=createWebCommerce({
+ createCard:card,
+ show,
+ async orderProductIds(ids){
+  await ensureIndex();
+  return [...ids].sort((a,b)=>(byId.get(b)?.catalogOrder??0)-(byId.get(a)?.catalogOrder??0));
+ },
+ async loadProduct(id){
+  await ensureIndex();const entry=byId.get(id);if(!entry)throw Error('Unavailable');return (await resolveItems([entry]))[0];
+ }
+});
 let catalogRefresh=null,lastCatalogCheck=0;
 function canRefreshCatalog(){
  return document.visibilityState!=='hidden'&&!seriesDialog.open&&
