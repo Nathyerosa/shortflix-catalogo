@@ -236,14 +236,13 @@ export function createWebAccount({loadProduct,createPoster}){
    if(path==='/conta/retorno'){flash='Entre na sua conta para confirmar o estado do seu acesso e continuar.';render('login');return;}
    render(path.split('/')[2]||'login');},
   leave(){viewVersion++;clearTimeout(otpTimer);linkAction=null;target='#/catalogo';content.querySelectorAll('input[name=password],input[name=code]').forEach(input=>input.value='');},
-  async enhance(item,actions,body,onAvailable){
+  async enhance(item,actions,body){
    if(successNotice?.isConnected&&pendingProduct===item.id)body.prepend(successNotice);
    try{const data=await request('/products/'+encodeURIComponent(item.id)+'/web-availability');if(!data.available||data.amount_cents!==600||!actions.isConnected)return;
     actions.querySelector('.request-series-button')?.remove();
     const button=document.createElement('button');button.type='button';button.className='button secondary web-watch-button';button.textContent='Comprar no site - R$ 6,00';
     const box=document.createElement('p');box.className='web-checkout-notice';box.hidden=true;box.setAttribute('role','status');body.append(box);actions.prepend(button);
     button.onclick=async()=>{button.disabled=true;try{await begin(item,box,true);}finally{button.disabled=false;}};
-    onAvailable?.();
     if(pendingProduct===item.id&&account?.can_purchase){
      pendingProduct=null;
      button.disabled=true;
