@@ -179,9 +179,37 @@ body { background: var(--bg); padding-bottom: calc(62px + env(safe-area-inset-bo
 .catalog-price--telegram .catalog-price-icon { border-radius: 50%; background: #117daf; color: #fff; font-size: .7rem; }
 
 .list-screen { max-width: 680px; margin-inline: auto; }
-.list-item, .list-links { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
-.list-item { justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
-.list-item a { font-weight: 700; }
+#list-items { display: grid; gap: 12px; margin-bottom: 16px; }
+.list-links, .list-item-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.list-item {
+  display: grid;
+  grid-template-columns: clamp(76px, 22vw, 120px) minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  padding: 10px;
+  border: 1px solid #483032;
+  border-radius: 14px;
+  background: #171010;
+}
+.list-cover .poster {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 8px;
+}
+.list-cover .poster img { width: 100%; height: 100%; object-fit: cover; object-position: center top; }
+.list-item-content h2 { margin: 0 0 10px; font-size: 1rem; line-height: 1.35; overflow-wrap: anywhere; }
+.list-buy {
+  min-height: 42px;
+  padding: 6px 14px;
+  background: #c91420;
+  border-color: #ef4a56;
+  color: #fff;
+  font-size: .875rem;
+}
+.list-buy:hover { background: #aa101a; }
+.list-item-actions .text-button { color: #ece0df; font-size: .875rem; }
 #list-login {
   background: #c91420;
   border-color: #ef4a56;

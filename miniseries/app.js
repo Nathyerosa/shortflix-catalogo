@@ -315,17 +315,29 @@ function renderList(){
   $('#list-login').hidden=!!key||!accountChecked;
   if(!key){status.textContent=accountChecked?'Entre na sua conta para colocar séries no carrinho e comprá-las depois':'Consultando sua conta…';return;}
   const items=readList(key);
-  status.textContent=items.length?'Seu carrinho fica salvo neste navegador. Abra um título para ver as opções de compra.':'Seu carrinho está vazio. Abra uma série no catálogo para adicioná-la.';
+  status.textContent=items.length?'Seu carrinho fica salvo neste navegador.':'Seu carrinho está vazio. Abra uma série no catálogo para adicioná-la.';
   for(const item of items){
-    const row=document.createElement('div');row.className='list-item';
-    const link=document.createElement('a');link.href=`#/serie/${item.id}`;link.textContent=item.title;
+    const row=document.createElement('article');row.className='list-item';
+    const cover=document.createElement('div');cover.className='list-cover';cover.append(poster(item));
+    const content=document.createElement('div');content.className='list-item-content';
+    const title=document.createElement('h2');title.textContent=item.title;
+    const actions=document.createElement('div');actions.className='list-item-actions';
+    const link=document.createElement('a');link.href=`#/serie/${item.id}`;link.className='button list-buy';
+    link.textContent='Comprar';link.setAttribute('aria-label',`Comprar ${item.title}`);
     const remove=document.createElement('button');remove.type='button';remove.className='text-button';remove.textContent='Remover';
+    remove.setAttribute('aria-label',`Remover ${item.title} do carrinho`);
     remove.onclick=()=>{
       if(key!==listKey())return;
       if(saveList(key,readList(key).filter(entry=>entry.id!==item.id))){renderList();container.querySelector('a')?.focus();}
       else status.textContent='Não foi possível remover o título neste navegador.';
     };
-    row.append(link,remove);container.append(row);
+    actions.append(link,remove);content.append(title,actions);row.append(cover,content);container.append(row);
+    ensureIndex().then(async()=>{
+      const entry=byId.get(item.id);
+      if(!entry||!row.isConnected)return;
+      const [record]=await resolveItems([entry]);
+      if(row.isConnected)cover.replaceChildren(poster(record));
+    }).catch(()=>{});
   }
   if(items.length&&!webProducts)loadWebProducts().catch(()=>{});
   const webCount=items.filter(item=>webProducts?.has(item.id)).length;
