@@ -1,16 +1,15 @@
-import {createWebCommerce} from './web-commerce.js?v=20261207-watch-search-layout';
-import {normalize, money, prepareIndex, filterIndex, telegramUrl, whatsappUrl, bannerUrl, languageLabel,catalogDataPath} from "./catalog-core.js?v=20261122-watch-search-newest-v3";
-import {createHome} from "./home.js?v=20261122-watch-search-newest-v3";
-import {emptyCorrections,fetchCorrections,applyCorrections} from "./language-overrides.js?v=20261122-watch-search-newest-v3";
-import {createWebAccount,webRequest} from "./web-account.js?v=20261124-channel-prices";
-import {createStorefrontHome} from './storefront-home.js?v=20261122-watch-search-newest-v3';
-import {setupTitleRequests} from './title-requests.js?v=20261206-request-catalog-search';
+import {createWebCommerce} from './web-commerce.js?v=20261208-resume-pix';
+import {normalize, money, prepareIndex, filterIndex, telegramUrl, whatsappUrl, bannerUrl, languageLabel,catalogDataPath} from "./catalog-core.js?v=20261030-recent";
+import {emptyCorrections,fetchCorrections,applyCorrections} from "./language-overrides.js?v=20261104-exclusions";
+import {createWebAccount,webRequest} from "./web-account.js?v=20261208-profile-purchases";
+import {setupTitleRequests} from './title-requests.js?v=20261208-request-copy';
 const $ = selector => document.querySelector(selector);
 const BATCH = 36;
 let index = null, byId = null, indexPromise = null, manifestPromise = null;
 let matches = [], shown = 0, generation = 0, routeGeneration = 0, debounce = null;
 let activePage = "home", indexVersion = "", catalogInitialized = false;
 let channelFilter='all';
+let webProducts=null, webProductsRequest=null;
 const pages = new Map(),dataRoots=new Map();
 const seriesDialog=$('#series-dialog');
 let modalOrigin=null,restoreModal=true,lastScreenHash=null;
@@ -120,9 +119,42 @@ function card(item) {
   const body=document.createElement("div");body.className="card-body";
   const title=document.createElement("h2");title.textContent=item.title;
   const bottom=document.createElement("div");bottom.className="card-bottom";
-  const price=document.createElement("strong");price.textContent=money(6);
-  bottom.append(price);
-  if(["dublado","legendado"].includes(item.language)) {const type=document.createElement("small");type.className="card-language";type.textContent=languageLabel(item.language);bottom.append(type);}body.append(title,bottom);const cover=poster(item);const hoverTitle=document.createElement("span");hoverTitle.className="cover-hover-title";hoverTitle.textContent=item.title;hoverTitle.setAttribute("aria-hidden","true");cover.append(hoverTitle);link.append(cover,body);article.append(link);return article;
+  const availability=document.createElement("span");availability.className="card-availability";availability.dataset.productId=item.id;
+  markAvailability(availability);
+  const prices=document.createElement("div");prices.className="catalog-prices";
+  for(const [channel,label,amount,symbol] of [
+    ["site","No site:",6,"🛒\uFE0E"],
+    ["telegram","Telegram:",5,"➤"]
+  ]){
+    const row=document.createElement("span");row.className=`catalog-price catalog-price--${channel}`;
+    const icon=document.createElement("span");icon.className="catalog-price-icon";icon.setAttribute("aria-hidden","true");icon.textContent=symbol;
+    const value=document.createElement("strong");value.textContent=money(amount);
+    row.append(icon,document.createTextNode(label+" "),value);
+    prices.append(row);
+  }
+  bottom.append(availability,prices);
+  const cover=poster(item);
+  if(item.language==="dublado"||item.language==="legendado"){
+    const language=document.createElement("span");language.className="cover-language";
+    language.textContent=languageLabel(item.language);
+    cover.append(language);
+  }
+  body.append(title,bottom);link.append(cover,body);article.append(link);return article;
+}
+function markAvailability(label) {
+  const enabled=webProducts?.has(label.dataset.productId);
+  label.hidden=!webProducts;
+  label.classList.toggle('available',enabled===true);
+  label.textContent=enabled?'No site - assistir agora':'Ainda não está no site - Peça para colocar';
+}
+function loadWebProducts(){
+  if(!webProductsRequest)webProductsRequest=webRequest('/products/web').then(data=>{
+    if(!Array.isArray(data.product_ids)||data.product_ids.some(id=>!/^mini_[a-f0-9]{12}$/.test(id)))throw Error('Não foi possível consultar os títulos disponíveis no site.');
+    webProducts=new Set(data.product_ids);
+    document.querySelectorAll('.card-availability').forEach(markAvailability);
+    return webProducts;
+  }).catch(error=>{webProductsRequest=null;throw error;});
+  return webProductsRequest;
 }
 function message(text, retry=null) {
   const box=$("#catalog-message");box.replaceChildren();box.textContent=text;box.hidden=false;
@@ -148,12 +180,12 @@ async function searchCatalog() {
   shown=0;$("#grid").replaceChildren();$("#more").hidden=true;$("#catalog-message").hidden=true;$("#result-count").textContent="Buscando títulos…";
   try {
     await ensureIndex();if(token!==generation)return;
+    $('[data-channel="all"]').textContent=`Todas · ${index.length.toLocaleString("pt-BR")} séries`;
     let candidates=index;
     if(channelFilter==='web'){
-      const data=await webRequest('/products/web');if(token!==generation)return;
-      if(!Array.isArray(data.product_ids)||data.product_ids.some(id=>!/^mini_[a-f0-9]{12}$/.test(id)))throw new Error('Não foi possível consultar os títulos para assistir no site.');
-      const enabled=new Set(data.product_ids);candidates=index.filter(item=>enabled.has(item.id));
-    }
+      const enabled=await loadWebProducts();if(token!==generation)return;
+      candidates=index.filter(item=>enabled.has(item.id));
+    }else loadWebProducts().catch(()=>{});
     matches=filterIndex(candidates,$("#search").value,$("#language").value,$("#genre").value);catalogInitialized=true;
     await appendBatch(token);
   } catch(error) {if(token===generation){$("#result-count").textContent="Catálogo indisponível";message(error.message,searchCatalog);}}
@@ -176,31 +208,43 @@ async function detail(id,token) {
     const code=document.createElement("p");code.className="product-id";code.textContent=`ID da série: ${item.id}`;
     const actions=document.createElement("div");actions.className="actions";actions.append(externalLink("Comprar no Telegram - R$ 5,00 ↗",telegramUrl(item),"primary"),externalLink("Suporte pelo WhatsApp ↗",whatsappUrl(item),"whatsapp"));
     const requestSeries=document.createElement("button");requestSeries.type="button";requestSeries.className="button primary request-series-button";requestSeries.textContent="Solicitar para assistir no site - R$ 6,00";
-    requestSeries.onclick=()=>window.dispatchEvent(new CustomEvent('shortflix:request-title',{detail:{opener:requestSeries,title:item.title,referenceUrl:new URL('#/serie/'+item.id,location.href).href}}));
+    requestSeries.onclick=()=>window.dispatchEvent(new CustomEvent('shortflix:request-title',{detail:{opener:requestSeries,title:item.title,productId:item.id,referenceUrl:'https://shortflix.com.br/miniseries/#/serie/'+item.id}}));
     actions.insertBefore(requestSeries,actions.lastElementChild);
     if(item.previewUrl) actions.prepend(externalLink("Assistir prévia ↗",item.previewUrl,"secondary preview-button"));
     const genres=document.createElement("p");genres.className="muted detail-genres";genres.hidden=!item.genres?.length;genres.textContent=item.genres?.length?`Gêneros: ${item.genres.join(" · ")}`:"";
     const note=document.createElement("p");note.className="muted detail-note";note.textContent="No Telegram, a compra e a entrega são feitas pelo bot oficial. O WhatsApp é exclusivo para suporte. Os títulos habilitados para a Web aparecem em Assistir na Shortflix.";
-    body.append(eyebrow,title,lang,genres,price,code,actions,note);layout.append(poster(item,true),body);content.replaceChildren(layout);document.title=`${item.title} | Shortflix`;$('#close-series').focus({preventScroll:true});webAccount.enhance(item,actions,body);
+    body.append(eyebrow,title,lang,genres,price,code,actions,note);layout.append(poster(item,true),body);content.replaceChildren(layout);document.title=`${item.title} | Shortflix`;$('#close-series').focus({preventScroll:true});webAccount.enhance(item,actions,body,()=>addListAction(item,actions));
   }catch(error){if(token!==routeGeneration)return;content.textContent=error.message;const retry=document.createElement("button");retry.className="button secondary";retry.textContent="Tentar novamente";retry.onclick=()=>detail(id,routeGeneration);content.append(document.createElement("br"),retry);}
 }
 function show(screen) {
   (screen==='home'?$('#home-catalog-results'):$('#catalog-screen')).append(catalogResults);
-  for(const [id,name]of [["home","home"],["catalog-screen","catalog"],["support-screen","support"],["account-screen","account"],["web-commerce-screen","web-commerce"]])$("#"+id).hidden=name!==screen;
-  const navPage=screen==='web-commerce'?(location.hash.startsWith('#/minhas-compras')?'purchases':'watch'):(screen==='detail'?'catalog':screen);
+  for(const [id,name]of [["home","home"],["catalog-screen","catalog"],["support-screen","support"],["account-screen","account"],["list-screen","list"],["web-commerce-screen","web-commerce"]])$("#"+id).hidden=name!==screen;
+  const navPage=screen==='web-commerce'?(location.hash.startsWith('#/minhas-compras')?'list':'home'):screen==='catalog'?'home':screen;
   document.querySelectorAll("[data-nav]").forEach(link=>{if(link.dataset.nav===navPage)link.setAttribute("aria-current","page");else link.removeAttribute("aria-current");});
   activePage=screen;window.scrollTo({top:0,behavior:"instant"});$("#main").focus({preventScroll:true});
 }
-const home = createHome({getManifest:manifest, loadPage:async(number,version)=>{const [records,corrections]=await Promise.all([page(number,version),metadata()]);return applyCorrections(records,corrections);}, createPoster:poster});
 function route() {
   const token=++routeGeneration;const raw=location.hash.slice(1)||"/";const [path,params]=raw.split("?");
+  const query=new URLSearchParams(params||"");
   document.title="Shortflix | Mini Séries";
   if(path.startsWith('/conta/')){commerce.leave();closeSeries(false);show('account');webAccount.route(path,new URLSearchParams(params||''));return;}
   webAccount.leave();
   if(['/assistir','/minhas-compras','/checkout'].includes(path)){closeSeries(false);commerce.route(path,{focusSearch:path==='/assistir'&&new URLSearchParams(params).has('pesquisar')});return;}
+  
   commerce.leave();
   if(path.startsWith("/serie/")){if(!lastScreenHash||activePage==='account'){show("catalog");if(!catalogInitialized)searchCatalog();lastScreenHash="#/catalogo";}let id;try{id=decodeURIComponent(path.slice(7));}catch{id="";}openSeries(id);return;}
   closeSeries(false);lastScreenHash=location.hash||"#/";
+  if(path==="/minha-lista"){show("list");renderList();return;}
+  if(path==="/"||path==="/catalogo"){
+    const requestedChannel=query.get("disponibilidade")==="site"?"web":"all";
+    if(channelFilter!==requestedChannel){
+      channelFilter=requestedChannel;
+      catalogInitialized=false;
+      document.querySelectorAll('[data-channel]').forEach(button=>{
+        button.setAttribute('aria-pressed',String(button.dataset.channel===channelFilter));
+      });
+    }
+  }
   if(path==="/catalogo") {
     show("catalog");const requested=new URLSearchParams(params||"").get("idioma");
     if(requested&&["dublado","legendado","nao-informado"].includes(requested)){$("#language").value=requested;searchCatalog();}
@@ -209,7 +253,7 @@ function route() {
     return;
   }
   show(path==="/suporte"?"support":"home");
-  if(activePage === "home") {home.load();storefront.load();if(!catalogInitialized)searchCatalog();}
+  if(activePage === "home"&&!catalogInitialized)searchCatalog();
 }
 $("#filters").addEventListener("submit",event=>{event.preventDefault();clearTimeout(debounce);searchCatalog();});
 $("#search").addEventListener("input",()=>{clearTimeout(debounce);++generation;debounce=setTimeout(searchCatalog,180);});
@@ -222,12 +266,73 @@ const webAccount=createWebAccount({createPoster:poster,loadProduct:async id=>{
   if(!entry)throw new Error('Título indisponível');
   return (await resolveItems([entry]))[0];
 }});
+const listPrefix='shortflix:shopping-list:';
+let accountChecked=false;
+function listKey(){
+  const account=webAccount.accountKey();
+  return account?listPrefix+account:null;
+}
+function readList(key){
+  try{
+    const items=JSON.parse(localStorage.getItem(key)||'[]');
+    return Array.isArray(items)?items.filter(item=>/^mini_[a-f0-9]{12}$/.test(item?.id)&&typeof item.title==='string'):[];
+  }catch{return [];}
+}
+function saveList(key,items){
+  try{localStorage.setItem(key,JSON.stringify(items));return true;}
+  catch{return false;}
+}
+function updateListAction(button){
+  const key=listKey();
+  button.hidden=!key;
+  if(key)button.textContent=readList(key).some(entry=>entry.id===button.dataset.listAction)
+    ?'Remover da minha lista':'Adicionar à minha lista';
+}
+function addListAction(item,actions){
+  const button=document.createElement('button');
+  button.type='button';button.className='button secondary';button.dataset.listAction=item.id;
+  const status=document.createElement('p');status.className='muted';status.setAttribute('role','status');status.hidden=true;
+  button.onclick=()=>{
+    const key=listKey();if(!key)return;
+    const items=readList(key),saved=items.some(entry=>entry.id===item.id);
+    const next=saved?items.filter(entry=>entry.id!==item.id):[...items,{id:item.id,title:item.title}];
+    status.hidden=false;
+    status.textContent=saveList(key,next)?(saved?'Removida da sua lista.':'Adicionada à sua lista.'):'Não foi possível atualizar sua lista neste navegador.';
+    updateListAction(button);
+  };
+  actions.append(button);
+  actions.after(status);
+  updateListAction(button);
+}
+function renderList(){
+  const key=listKey(),status=$('#list-status'),container=$('#list-items'),subtotal=$('#list-subtotal');
+  container.replaceChildren();subtotal.hidden=true;
+  $('#list-login').hidden=!!key||!accountChecked;
+  if(!key){status.textContent=accountChecked?'Entre na sua conta para colocar séries no carrinho e comprá-las depois':'Consultando sua conta…';return;}
+  const items=readList(key);
+  status.textContent=items.length?'Sua lista fica salva neste navegador. Abra um título para comprá-lo.':'Sua lista está vazia. Abra uma série disponível no site para adicioná-la.';
+  for(const item of items){
+    const row=document.createElement('div');row.className='list-item';
+    const link=document.createElement('a');link.href=`#/serie/${item.id}`;link.textContent=item.title;
+    const remove=document.createElement('button');remove.type='button';remove.className='text-button';remove.textContent='Remover';
+    remove.onclick=()=>{
+      if(key!==listKey())return;
+      if(saveList(key,readList(key).filter(entry=>entry.id!==item.id))){renderList();container.querySelector('a')?.focus();}
+      else status.textContent='Não foi possível remover o título neste navegador.';
+    };
+    row.append(link,remove);container.append(row);
+  }
+  if(items.length){subtotal.hidden=false;subtotal.textContent=`Subtotal estimado no site: ${money(items.length*6)}`;}
+}
+window.addEventListener('shortflix:account-change',()=>{
+  if(activePage==='list')renderList();
+  const action=$('[data-list-action]');
+  if(action)updateListAction(action);
+});
+window.addEventListener('storage',event=>{if(activePage==='list'&&event.key===listKey())renderList();});
 window.addEventListener('shortflix:checkout',()=>closeSeries(false));
 window.addEventListener('shortflix:open-owned-purchase',()=>closeSeries(false));
 const commerce=createWebCommerce({createCard:card,show,loadProduct:async id=>{
- await ensureIndex();const entry=byId.get(id);if(!entry)throw Error('Unavailable');return (await resolveItems([entry]))[0];
-}});
-const storefront=createStorefrontHome({request:webRequest,createCard:card,loadProduct:async id=>{
  await ensureIndex();const entry=byId.get(id);if(!entry)throw Error('Unavailable');return (await resolveItems([entry]))[0];
 }});
 let catalogRefresh=null,lastCatalogCheck=0;
@@ -266,22 +371,20 @@ setInterval(checkCatalogUpdates,90000);
 // One shared search/pagination DOM, moved rather than duplicated across routes.
 const catalogResults=document.createElement('div');catalogResults.id='catalog-results';
 for(const element of [...$('#catalog-screen').children])if(!element.classList.contains('section-heading'))catalogResults.append(element);
-const homeCatalogResults=document.createElement('div');homeCatalogResults.id='home-catalog-results';
-$('.storefront-catalog').append(homeCatalogResults);
-const channelLabels={all:['Todas as minisséries','Escolha sua história e veja as opções de acesso nos detalhes.'],web:['Assistir no site','Somente minisséries habilitadas para assistir diretamente na Shortflix.'],telegram:['Comprar no Telegram','O catálogo completo está disponível pelo bot oficial do Telegram.']};
-document.querySelectorAll('.storefront-choices a').forEach((link,i)=>{
- const channel=['all','web','telegram'][i],button=document.createElement('button');button.type='button';button.dataset.channel=channel;
- button.append(...link.childNodes);button.setAttribute('aria-pressed',String(channel===channelFilter));link.replaceWith(button);
+catalogResults.querySelectorAll('[data-channel]').forEach(button=>{
  button.onclick=()=>{
-  channelFilter=channel;
-  document.querySelectorAll('[data-channel]').forEach(el=>el.setAttribute('aria-pressed',String(el===button)));
-  $('.storefront-catalog-panel>strong').textContent=channelLabels[channel][0];$('.storefront-catalog-panel>p').textContent=channelLabels[channel][1];
-  searchCatalog();
+  if(button.dataset.channel===channelFilter)return;
+  clearTimeout(debounce);
+  const [path,params]=(location.hash.slice(1)||'/').split('?');
+  const query=new URLSearchParams(params);
+  if(button.dataset.channel==='web')query.set('disponibilidade','site');
+  else query.delete('disponibilidade');
+  history.pushState(history.state,'','#'+path+(query.size?'?'+query:''));
+  route();
  };
 });
-// Legacy shelves remain available to their editor, but no longer replace results.
-$('#stories').hidden=true;
-document.querySelector('.more-stories').hidden=true;
-document.querySelector('.discover').hidden=true;
 setupTitleRequests(catalogResults,ensureIndex);
-window.addEventListener("hashchange",route);route();webAccount.start();
+catalogResults.append(catalogResults.querySelector('.title-request-entry'));
+catalogResults.querySelector('#catalog-tutorial').onclick=()=>$('#catalog-tutorial-dialog').showModal();
+window.addEventListener("hashchange",route);route();
+webAccount.start().finally(()=>{accountChecked=true;if(activePage==='list')renderList();});

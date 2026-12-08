@@ -1,14 +1,15 @@
-import {webApiRoot} from './web-account.js?v=20261122-public';
+import {webApiRoot} from './web-account.js?v=20261112-production-preparation';
 import {bannerUrl,normalize} from './catalog-core.js?v=20261030-recent';
 
 export function setupTitleRequests(container,loadCatalog=async()=>[]){
  const dialog=document.createElement('dialog');dialog.className='title-request-dialog';dialog.setAttribute('aria-labelledby','title-request-heading');
  dialog.innerHTML=`<button type="button" class="close" aria-label="Fechar solicitação">×</button><h2 id="title-request-heading">Qual história você procura?</h2><p class="request-introduction">Conte para a gente. Se a minissérie ficar disponível, poderemos avisar pelo WhatsApp. A solicitação não garante que conseguiremos o título.</p><form class="account-form"><label>Nome da minissérie<input name="title" required minlength="2" maxlength="160" autocomplete="off"></label><label>Link de referência <small>(opcional)</small><input name="reference_url" type="url" placeholder="https://…" maxlength="700"></label><label>WhatsApp com DDD<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="(11) 99999-9999" required maxlength="15" pattern="&#92;([1-9][0-9]&#92;) (?:9[0-9]{4}|[2-9][0-9]{3})-[0-9]{4}" title="Informe 2 dígitos de DDD e um número com 8 ou 9 dígitos."></label><div class="request-honeypot" aria-hidden="true"><label>Não preencha<input name="website" tabindex="-1" autocomplete="off"></label></div><label class="request-consent"><input name="consent" type="checkbox" required><span>Autorizo a Shortflix a entrar em contato pelo WhatsApp para avisar sobre esta solicitação.</span></label><small>Seu número será usado apenas para este pedido, sem inclusão automática em promoções. Para retirar a autorização, fale com o suporte.</small><button class="button primary" type="submit">Enviar solicitação</button></form><p class="request-status" role="status" aria-live="polite"></p><a class="quiet-link" href="#/suporte">Falar com o suporte</a>`;
  document.body.append(dialog);const form=dialog.querySelector('form'),status=dialog.querySelector('.request-status'),introduction=dialog.querySelector('.request-introduction'),heading=dialog.querySelector('h2'),initialHeading=heading.textContent;let opener=null,busy=false;
+ const initialIntroduction=introduction.textContent;
  const submitButton=form.querySelector('[type=submit]'),available=document.createElement('section');
  available.className='request-available';available.hidden=true;available.setAttribute('aria-live','polite');
  form.elements.title.closest('label').after(available);
- let exactAvailable=false,lookupSequence=0,lookupTimer=null,reviewKey='',reviewed=false;
+ let exactAvailable=false,lookupSequence=0,lookupTimer=null,reviewKey='',reviewed=false,selectedTitle=false;
  function showAvailable(matches){
   const key=JSON.stringify([form.elements.title.value,form.elements.reference_url.value,matches.map(item=>[item.product_id,item.exact])]);
   if(key!==reviewKey){reviewKey=key;reviewed=false;}
@@ -31,6 +32,7 @@ export function setupTitleRequests(container,loadCatalog=async()=>[]){
   }
  }
  async function checkAvailability(){
+  if(selectedTitle)return false;
   const sequence=++lookupSequence,title=form.elements.title.value.trim(),reference=form.elements.reference_url.value.trim();
   if(title.length<2){showAvailable([]);return false;}
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),10000);
@@ -84,9 +86,22 @@ export function setupTitleRequests(container,loadCatalog=async()=>[]){
  const entry=document.createElement('div');entry.className='title-request-entry';
  const description=document.createElement('p');description.textContent='Não encontrou a minissérie que procura?';
  const open=document.createElement('button');open.type='button';open.className='button secondary';open.textContent='Solicitar uma minissérie';
- function openRequest(trigger,initialTitle='',referenceUrl=''){opener=trigger;status.textContent='';showAvailable([]);form.hidden=false;introduction.hidden=false;heading.textContent=initialHeading;form.elements.title.value=initialTitle.trim().slice(0,160);form.elements.reference_url.value=referenceUrl;dialog.showModal();form.elements.title.focus();checkAvailability();}
+ function openRequest(trigger,initialTitle='',referenceUrl='',productId=''){
+  opener=trigger;
+  selectedTitle=/^mini_[a-f0-9]{12}$/.test(productId);
+  ++lookupSequence;clearTimeout(lookupTimer);
+  status.textContent='';showAvailable([]);form.hidden=false;introduction.hidden=false;
+  heading.textContent=selectedTitle?'Peça esta minissérie no site':initialHeading;
+  introduction.textContent=selectedTitle?'Assim que conseguirmos colocar esta minissérie no site, vamos avisar você pelo WhatsApp informado abaixo.':initialIntroduction;
+  form.elements.title.value=initialTitle.trim().slice(0,160);
+  form.elements.title.readOnly=selectedTitle;
+  form.elements.reference_url.value=referenceUrl;
+  dialog.showModal();
+  (selectedTitle?phone:form.elements.title).focus();
+  checkAvailability();
+ }
  open.onclick=()=>openRequest(open,document.querySelector('#search').value);
- window.addEventListener('shortflix:request-title',event=>openRequest(event.detail?.opener||open,event.detail?.title||'',event.detail?.referenceUrl||''));
+ window.addEventListener('shortflix:request-title',event=>openRequest(event.detail?.opener||open,event.detail?.title||'',event.detail?.referenceUrl||'',event.detail?.productId||''));
  entry.append(description,open);container.querySelector('#filters').after(entry);
  form.onsubmit=async event=>{
   event.preventDefault();if(busy)return;if(await checkAvailability())return;if(!form.reportValidity())return;
@@ -98,7 +113,7 @@ export function setupTitleRequests(container,loadCatalog=async()=>[]){
    const challenge=await fetch(root+'/title-requests/csrf',options);
    if(!challenge.ok)throw Error('unavailable');const data=await challenge.json();
    const body=Object.fromEntries(new FormData(form));body.consent=form.elements.consent.checked;
-   body.suggestions_reviewed=reviewed;
+   body.suggestions_reviewed=selectedTitle||reviewed;
    const response=await fetch(root+'/title-requests',{...options,method:'POST',headers:{'Content-Type':'application/json','X-CSRF-Token':data.csrf_token},body:JSON.stringify(body)});
    if(!response.ok){
     if(response.status===409){const existing=await response.json();if(['title_already_available','review_available_titles'].includes(existing.error)){showAvailable(existing.matches||[]);status.textContent=existing.error==='title_already_available'?'Esta série já está disponível. Abra o título acima para comprar e assistir.':'Confira as capas acima. Se for outra série, marque “Nenhuma dessas é a série que procuro” para enviar.';return;}}

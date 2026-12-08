@@ -1,5 +1,5 @@
-import {createCheckoutDialog} from './checkout-dialog.js?v=20261122-watch-search-newest-v3';
-import {webRequest} from './web-account.js?v=20261122-watch-search-newest-v3';
+import {createCheckoutDialog} from './checkout-dialog.js?v=20261114';
+import {webRequest} from './web-account.js?v=20261112-production-preparation';
 
 // Provider credentials and payment confirmation remain exclusively server-side.
 export function createWebCommerce({loadProduct,createCard,show}){
@@ -240,10 +240,9 @@ export function createWebCommerce({loadProduct,createCard,show}){
    }
    const options=await checkoutOptions();if(version!==revision)return;
    if(!options.requires_document){
-    if(options.environment==='production'||options.environment==='sandbox'){
-     section.append(node('p',options.environment==='production'?'Compra avulsa de R$ 6,00. Acesso por sete dias após a confirmação.':'PIX Sandbox. Não use dinheiro real.'));
-     const generate=button(options.environment==='production'?'Gerar PIX • R$ 6,00':'Gerar PIX de teste • R$ 6,00',async()=>{generate.disabled=true;await submit();});generate.className='button primary';section.append(generate);
-    }else await submit();
+    const production=options.environment==='production';
+    section.append(node('p',production?'Compra avulsa de R$ 6,00. Acesso por sete dias após a confirmação.':options.environment==='sandbox'?'PIX Sandbox. Não use dinheiro real.':'PIX simulado. Não use dinheiro real.'));
+    section.append(button(production?'Gerar PIX • R$ 6,00':'Gerar PIX de teste • R$ 6,00',()=>submit()));
     return;
    }
    if(!['sandbox','production'].includes(options.environment))throw new Error('Unsupported checkout');

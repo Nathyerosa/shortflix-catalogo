@@ -87,7 +87,7 @@ export function createWebAccount({loadProduct,createPoster}){
   }
  }
  let checkoutAccount=null;
- function header(){const currentAccount=account?.email||null;if(currentAccount!==checkoutAccount){checkoutAccount=currentAccount;window.dispatchEvent(new Event('shortflix:account-change'));}accountLink.replaceChildren(document.createTextNode(account?"Minha conta":"Entrar"));accountLink.classList.toggle('connected',!!account);accountLink.href=account?'#/conta/minha-conta':'#/conta/login';accountLink.setAttribute('aria-label',account?'Minha conta conectada':'Entrar na sua conta');}
+ function header(){const currentAccount=account?.email||null;if(currentAccount!==checkoutAccount){checkoutAccount=currentAccount;window.dispatchEvent(new Event('shortflix:account-change'));}accountLink.classList.toggle('connected',!!account);accountLink.href=account?'#/conta/minha-conta':'#/conta/login';}
  async function me(){const version=++accountVersion;try{const current=await request('/me');if(version===accountVersion){account=current;header();}return current;}catch(error){if(error.status===401&&version===accountVersion){account=null;header();}throw error;}}
  async function anon(){return(await request('/auth/csrf?return_to='+encodeURIComponent(target))).csrf_token;}
  async function post(path,body,authenticated=false){const csrf=authenticated?(await me()).csrf_token:await anon();return request(path,{method:'POST',body,csrf});}
@@ -182,7 +182,7 @@ export function createWebAccount({loadProduct,createPoster}){
    if(!otpMode)content.querySelector('#web-resend').onclick=async event=>{event.currentTarget.disabled=true;try{await post('/auth/email/resend',{return_to:target},true);notify('E-mail de confirmação solicitado. Confira sua caixa de entrada.');}catch(error){if(error.message==='reauthentication_required')confirmResend();notify(error.status===401?'Entre na sua conta para reenviar a confirmação.':errorText(error),'error');}finally{if(content.querySelector('#web-resend'))content.querySelector('#web-resend').disabled=false;}};inbox('verifyEmail');
   }else if(view==='minha-conta'){
    content.innerHTML='<h2>Sua conta</h2><p class="account-intro">Consultando sua sessão…</p>';const version=viewVersion;
-   me().then(current=>{if(version!==viewVersion)return;content.innerHTML='<span class="account-state" id="account-verified-state"></span><h2>Você está conectado</h2><div id="connected-email"></div><p class="account-intro">Seu acesso pela Web é independente das compras e do VIP no Telegram.</p><div class="account-actions"><a class="button primary" href="#/catalogo">Explorar o catálogo</a><a id="verify-account-link" class="button secondary" hidden>Confirmar meu e-mail</a><button id="web-logout" type="button" class="text-button">Sair da minha conta</button></div>';
+   me().then(current=>{if(version!==viewVersion)return;content.innerHTML='<span class="account-state" id="account-verified-state"></span><h2>Você está conectado</h2><div id="connected-email"></div><p class="account-intro">Seu acesso pela Web é independente das compras e do VIP no Telegram.</p><div class="account-actions"><a class="button primary" href="#/catalogo">Explorar o catálogo</a><a class="button secondary" href="#/minhas-compras">Minhas compras</a><a id="verify-account-link" class="button secondary" hidden>Confirmar meu e-mail</a><button id="web-logout" type="button" class="text-button">Sair da minha conta</button></div>';
     const state=content.querySelector('#account-verified-state');state.textContent=current.can_purchase?'E-mail verificado':'E-mail não verificado';state.classList.toggle('pending',!current.can_purchase);content.querySelector('#connected-email').append(emailLine(current.email));const verify=content.querySelector('#verify-account-link');verify.hidden=current.can_purchase;verify.href=href('verificar');
     content.querySelector('#web-logout').onclick=async event=>{const button=event.currentTarget;button.disabled=true;try{await post('/auth/logout',{},true);accountVersion++;account=null;clearDestination();successNotice?.remove();header();flash='Você saiu da sua conta.';go('login');}catch(error){if(error.status===401){accountVersion++;account=null;clearDestination();header();flash='Sua sessão já expirou.';go('login');}else notify(errorText(error),'error');}finally{button.disabled=false;}};
     accountPreferences(version);
@@ -226,6 +226,7 @@ export function createWebAccount({loadProduct,createPoster}){
  }
  return {
   begin,
+  accountKey:()=>account?.customer_id||null,
   route(path,params){const id=params.getAll('serie');target=id.length===1&&ID.test(id[0])?'#/serie/'+id[0]:'#/catalogo';
    const consume=window.shortflixConsumeEmailAction;
    if(consume){const action=consume();delete window.shortflixConsumeEmailAction;if(action){linkAction=action.invalid?null:action;target=safeTarget(action.target);
@@ -235,14 +236,19 @@ export function createWebAccount({loadProduct,createPoster}){
    if(path==='/conta/retorno'){flash='Entre na sua conta para confirmar o estado do seu acesso e continuar.';render('login');return;}
    render(path.split('/')[2]||'login');},
   leave(){viewVersion++;clearTimeout(otpTimer);linkAction=null;target='#/catalogo';content.querySelectorAll('input[name=password],input[name=code]').forEach(input=>input.value='');},
-  async enhance(item,actions,body){
+  async enhance(item,actions,body,onAvailable){
    if(successNotice?.isConnected&&pendingProduct===item.id)body.prepend(successNotice);
    try{const data=await request('/products/'+encodeURIComponent(item.id)+'/web-availability');if(!data.available||data.amount_cents!==600||!actions.isConnected)return;
     actions.querySelector('.request-series-button')?.remove();
     const button=document.createElement('button');button.type='button';button.className='button secondary web-watch-button';button.textContent='Comprar no site - R$ 6,00';
     const box=document.createElement('p');box.className='web-checkout-notice';box.hidden=true;box.setAttribute('role','status');body.append(box);actions.prepend(button);
     button.onclick=async()=>{button.disabled=true;try{await begin(item,box,true);}finally{button.disabled=false;}};
-    if(pendingProduct===item.id&&account?.can_purchase)await begin(item,box);
+    onAvailable?.();
+    if(pendingProduct===item.id&&account?.can_purchase){
+     pendingProduct=null;
+     button.disabled=true;
+     try{await begin(item,box,true);}finally{button.disabled=false;}
+    }
    }catch{/* API availability never blocks catalog, Telegram or WhatsApp. */}
   },
   async start(){try{const options=await request('/auth/options');otpMode=options.verification_mode==='otp';hostedReset=options.password_reset_mode==='hosted_link';marketingCopy=options.marketing_consent||null;registrationConsent();if(hostedReset){const existing=content.querySelector('[data-account-view="nova-senha"]');if(existing)existing.hidden=true;if(!screen.hidden&&location.hash.startsWith('#/conta/nova-senha'))render('nova-senha');}if(otpMode&&!screen.hidden&&location.hash.startsWith('#/conta/verificar'))render('verificar');}catch{}

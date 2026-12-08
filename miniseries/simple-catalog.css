@@ -1,0 +1,196 @@
+:root {
+  --bg: #090606;
+  --panel: #171010;
+  --line: #332222;
+}
+
+body { background: var(--bg); padding-bottom: calc(62px + env(safe-area-inset-bottom)); }
+.topbar {
+  justify-content: center;
+  padding: 10px 16px 12px;
+  background: radial-gradient(ellipse at center, #290705, transparent 75%), #090404;
+}
+.topbar .brand { flex-direction: column; gap: 4px; text-align: center; }
+.topbar .brand-mark {
+  display: block;
+  width: 64px;
+  height: 60px;
+  margin-left: 4px;
+  background: linear-gradient(145deg, #ff8c83 2%, #ff2b20 27%, #d20000 71%, #790400);
+  clip-path: path("M 6 11 Q 6 0 17 3 L 56 24 Q 67 31 55 39 L 33 51 C 47 37 28 32 18 25 C 9 20 4 29 13 34 L 29 43 Q 39 49 30 54 L 17 59 Q 6 64 6 53 Z");
+}
+.topbar .brand strong {
+  color: #fff;
+  font-family: "Arial Black", system-ui, sans-serif;
+  font-size: clamp(1.55rem, 7vw, 2.15rem);
+  font-style: italic;
+  font-weight: 950;
+  letter-spacing: -.055em;
+  line-height: 1;
+  text-shadow: 0 2px 2px #000;
+}
+.topbar .brand strong b { color: #f3241e; font-weight: inherit; }
+.topbar .brand small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: center;
+  margin-top: 3px;
+  color: #eee;
+  font-weight: 700;
+  letter-spacing: .24em;
+}
+.topbar .brand small::before,
+.topbar .brand small::after {
+  content: "";
+  width: 1.6rem;
+  height: 2px;
+  background: #bd211b;
+  box-shadow: 0 0 5px #f3241e66;
+}
+
+.mobile-nav {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 8;
+  padding: 3px max(8px, calc((100vw - 680px) / 2)) env(safe-area-inset-bottom);
+  background: #100b0b;
+  border-top: 1px solid #432123;
+}
+.mobile-nav a {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 2px;
+  min-height: 52px;
+  padding: 3px;
+  color: #d8cacc;
+  font-size: .8125rem;
+  line-height: 1.2;
+}
+.mobile-nav .nav-icon {
+  display: block;
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+}
+.mobile-nav .nav-help {
+  font-family: "Arial Black", system-ui, sans-serif;
+  font-size: 31px;
+  font-weight: 950;
+  line-height: 32px;
+  text-align: center;
+  color: #f71919;
+  background: linear-gradient(#ffd0c8, #ff4242 38%, #ff0808 59%, #b70000);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: .45px #ff6f63;
+  filter: drop-shadow(0 0 3px #ff1616c0);
+}
+.mobile-nav a[aria-current="page"] { color: #ff585e; }
+
+#home, #catalog-screen { padding-top: 12px; }
+#catalog-screen > .section-heading { display: none; }
+#catalog-results .filters {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+  margin: 0 0 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+#catalog-results .filters :is(input, select) { min-height: 44px; }
+#catalog-results .filters select { max-width: 38vw; }
+.catalog-modes { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.catalog-modes button {
+  min-height: 42px;
+  padding: 5px 14px;
+  border: 1px solid #573134;
+  border-radius: 999px;
+  background: #1a1112;
+  color: #fff;
+  font-weight: 700;
+}
+.catalog-modes button[aria-pressed="true"] { background: #c91420; border-color: #ef4a56; }
+#catalog-tutorial { border-color: #a92a33; }
+#catalog-tutorial span { margin-inline-end: .3rem; color: #ff5a60; }
+#catalog-tutorial:hover { background: #321317; }
+#catalog-results .result-line { margin-block: 8px; }
+
+#catalog-results .catalog { gap: 13px 12px; }
+#catalog-results .card { border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+#catalog-results .poster {
+  aspect-ratio: 4 / 5;
+  border: 1px solid #412629;
+  border-radius: 9px;
+}
+#catalog-results .poster img { object-position: center top; }
+.card-link .poster { position: relative; }
+.cover-language {
+  position: absolute;
+  z-index: 1;
+  inset: .4rem .4rem auto auto;
+  padding: .15rem .45rem;
+  border: 1px solid #ffffff38;
+  border-radius: 999px;
+  background: #15151fee;
+  color: #fff;
+  font-size: .75rem;
+  line-height: 1.35;
+  pointer-events: none;
+}
+#catalog-results .card-body { padding: 5px 0 0; }
+#catalog-results .card-body h2 { min-height: 0; margin: 0 0 4px; padding-inline: .25rem; font-size: .9375rem; text-align: center; }
+#catalog-results .card-bottom {
+  display: grid;
+  justify-content: center;
+  justify-items: center;
+  gap: 3px;
+  margin-top: auto;
+}
+.card-availability { border-radius: 5px; padding: 2px 6px; color: #2b1900; background: #ffbc29; font-size: .75rem; font-weight: 700; line-height: 1.3; text-align: center; }
+.card-availability.available { color: #e0ffea; background: #086535; font-weight: 400; }
+.card-availability.available::before {
+  content: "✓";
+  display: inline-grid;
+  place-items: center;
+  width: .8rem;
+  height: .8rem;
+  margin-inline-end: .3rem;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+  font-size: .65rem;
+  line-height: 1;
+}
+.catalog-prices { display: grid; gap: 2px; color: #e4d7da; font-size: .8125rem; line-height: 1.35; }
+.catalog-price { display: flex; align-items: center; justify-content: center; gap: .28rem; }
+.catalog-price strong { color: #fff; font-size: inherit; white-space: nowrap; }
+.catalog-price-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 1rem;
+  height: 1rem;
+  line-height: 1;
+}
+.catalog-price--site .catalog-price-icon { color: #ff555b; }
+.catalog-price--telegram .catalog-price-icon { border-radius: 50%; background: #117daf; color: #fff; font-size: .7rem; }
+
+.list-screen { max-width: 680px; margin-inline: auto; }
+.list-item, .list-links { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.list-item { justify-content: space-between; padding: 12px 0; border-top: 1px solid var(--line); }
+.list-item a { font-weight: 700; }
+#list-login {
+  background: #c91420;
+  border-color: #ef4a56;
+  color: #fff;
+}
+#list-login:hover { background: #aa101a; }
+#list-subtotal { margin-block: 12px; font-weight: 700; }
+
+@media (max-width: 600px) {
+  main { padding-inline: 10px; }
+  #catalog-results .catalog { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
