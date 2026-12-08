@@ -1,7 +1,7 @@
 import {createWebCommerce} from './web-commerce.js?v=20261208-resume-pix';
 import {normalize, money, prepareIndex, filterIndex, telegramUrl, whatsappUrl, bannerUrl, languageLabel,catalogDataPath} from "./catalog-core.js?v=20261030-recent";
 import {emptyCorrections,fetchCorrections,applyCorrections} from "./language-overrides.js?v=20261104-exclusions";
-import {createWebAccount,webRequest} from "./web-account.js?v=20261208-profile-purchases";
+import {createWebAccount,webRequest} from "./web-account.js?v=20261208-highlight-purchases";
 import {setupTitleRequests} from './title-requests.js?v=20261208-request-copy';
 const $ = selector => document.querySelector(selector);
 const BATCH = 36;
