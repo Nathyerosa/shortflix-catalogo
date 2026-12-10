@@ -110,6 +110,7 @@
     "mini_313e74ce1502": "dublado",
     "mini_316c0d586f81": "dublado",
     "mini_31965df9004b": "dublado",
+    "mini_31e4c4c70627": "dublado",
     "mini_323fc00da2b1": "legendado",
     "mini_32f2295a3f3e": "legendado",
     "mini_3345bafe526b": "dublado",
@@ -801,6 +802,7 @@
   "excluded": {
     "mini_08c21b7a6f09": true,
     "mini_1688f0dc07ed": true,
+    "mini_1f2a3b645038": true,
     "mini_2177ae3ee2af": true,
     "mini_29dc779365f6": true,
     "mini_3deec0b8ab54": true,
