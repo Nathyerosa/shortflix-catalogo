@@ -40,10 +40,7 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
   const playback=await post('/playback',{order_id:purchase.order.id});
   if(version!==revision||!card.isConnected)return;
   const frame=document.createElement('iframe');frame.className='watch-frame';
-  if(playback.simulated){
-   frame.title='Player de demonstração';frame.sandbox='';
-   frame.srcdoc='<body style="background:#111;color:white;font-family:sans-serif;text-align:center"><h2>Player Shortflix — simulação local</h2><p>Acesso autorizado. Nenhum vídeo externo foi carregado.</p>';
-  }else{
+  function authorizedUrl(playback){
    const url=new URL(playback.url),token=url.searchParams.get('token'),expires=url.searchParams.get('expires');
    if(playback.provider!=='bunny'||playback.enabled!==true||url.origin!=='https://player.mediadelivery.net'
     ||!/^\/embed\/[0-9]+\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(url.pathname)
@@ -51,12 +48,18 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
     ||!/^\d{1,12}$/.test(expires||'')||Number(expires)!==playback.expires_at
     ||playback.access_expires_at!==purchase.access_expires_at||Number(expires)>purchase.access_expires_at
     ||Number(expires)*1000<=Date.now())throw Error('Invalid player authorization');
-   frame.title='Assistir '+purchase.order.title;frame.sandbox='allow-scripts allow-same-origin allow-presentation';
    // Override Bunny's unmuted-autoplay default: browsers can block it after
    // the asynchronous authorization request. Start through the player's control.
    url.searchParams.set('autoplay','false');url.searchParams.set('preload','false');url.searchParams.set('playsinline','true');
+   return url.href;
+  }
+  if(playback.simulated){
+   frame.title='Player de demonstração';frame.sandbox='';
+   frame.srcdoc='<body style="background:#111;color:white;font-family:sans-serif;text-align:center"><h2>Player Shortflix — simulação local</h2><p>Acesso autorizado. Nenhum vídeo externo foi carregado.</p>';
+  }else{
+   frame.title='Assistir '+purchase.order.title;frame.sandbox='allow-scripts allow-same-origin allow-presentation';
    frame.allow='autoplay; encrypted-media; fullscreen; picture-in-picture';frame.allowFullscreen=true;
-   frame.referrerPolicy='strict-origin-when-cross-origin';frame.src=url.href;
+   frame.referrerPolicy='strict-origin-when-cross-origin';frame.src=authorizedUrl(playback);
   }
   card.querySelector('.watch-stage')?.remove();
   const purchasesGrid=card.closest('.purchase-grid');
@@ -72,6 +75,48 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
   const viewport=document.createElement('div');viewport.className='watch-viewport';viewport.append(frame);
   const cinema=document.createElement('div');cinema.className='watch-cinema';cinema.append(viewport);
   const hint=node('p','Use o botão de reprodução para assistir à minissérie completa.');hint.className='player-instruction';cinema.append(hint);
+  if(!playback.simulated){
+   const origin='https://player.mediadelivery.net';
+   const retry=node('button','Recarregar vídeo');
+   retry.type='button';retry.className='watch-close';
+   hint.setAttribute('role','status');
+   const guidance='Se o erro continuar, abra shortflix.com.br no Safari ou Chrome e entre em Minhas compras. Não é preciso pagar novamente.';
+   let attempted=false;
+   async function reload(){
+    if(retry.disabled||!stage.isConnected||version!==revision)return;
+    retry.disabled=true;
+    hint.textContent='Renovando a reprodução…';
+    try{
+     const fresh=await post('/playback',{order_id:purchase.order.id});
+     if(!stage.isConnected||version!==revision)return;
+     frame.src=authorizedUrl(fresh);
+     hint.textContent='Toque em reproduzir. '+guidance;
+    }catch{hint.textContent='Não foi possível renovar a reprodução. '+guidance;}
+    finally{retry.disabled=false;}
+   }
+   retry.onclick=()=>{attempted=true;reload();};
+   cinema.append(retry);
+   frame.addEventListener('load',()=>{
+    frame.contentWindow?.postMessage(JSON.stringify({context:'player.js',version:'0.0.11',method:'addEventListener',value:'error',listener:'shortflixError'}),origin);
+   });
+   function onPlayerMessage(event){
+    if(event.origin!==origin||event.source!==frame.contentWindow||!stage.isConnected)return;
+    let msg=event.data;
+    if(typeof msg==='string'){try{msg=JSON.parse(msg);}catch{return;}}
+    if(msg?.context!=='player.js'||msg.event!=='error'||retry.disabled)return;
+    if(attempted){hint.textContent=guidance;return;}
+    attempted=true;
+    reload();
+   }
+   window.addEventListener('message',onPlayerMessage);
+   const cleanup=new MutationObserver(()=>{
+    if(stage.isConnected)return;
+    window.removeEventListener('message',onPlayerMessage);
+    cleanup.disconnect();
+   });
+   cleanup.observe(section,{childList:true,subtree:true});
+   if(/Instagram|FBAN|FBAV|TikTok|BytedanceWebview/i.test(navigator.userAgent))hint.textContent=guidance;
+  }
   const access=document.createElement('section');access.className='watch-access';access.setAttribute('aria-label','Prazo do seu acesso');
   const accessHeading=document.createElement('div');accessHeading.className='watch-access-heading';
   const accessTitle=node('h3','Seu acesso');const clock=node('span','◷');clock.className='watch-clock';clock.setAttribute('aria-hidden','true');accessTitle.prepend(clock);
