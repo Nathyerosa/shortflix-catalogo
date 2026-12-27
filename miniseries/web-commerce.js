@@ -121,7 +121,7 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
   const accessHeading=document.createElement('div');accessHeading.className='watch-access-heading';
   const accessTitle=node('h3','Seu acesso');const clock=node('span','◷');clock.className='watch-clock';clock.setAttribute('aria-hidden','true');accessTitle.prepend(clock);
   const badge=node('span','Ativo');badge.className='watch-access-status';accessHeading.append(accessTitle,badge);
-  access.append(accessHeading,node('p','Disponível até '+new Date(purchase.access_expires_at*1000).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})),node('small',purchase.manual_access?'Acesso liberado manualmente. Você pode assistir até o prazo indicado acima.':'Você pode assistir no site por 7 dias após a confirmação do pagamento. Desde a confirmação, também pode solicitar acesso para baixar pelo Google Drive em “Minhas compras”.'));
+  access.append(accessHeading,node('p','Disponível até '+new Date(purchase.access_expires_at*1000).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})),node('small',purchase.manual_access?'Acesso liberado manualmente. Você pode assistir até o prazo indicado acima.':'Você pode assistir no site por 7 dias após a confirmação do pagamento.'));
   const help=document.createElement('footer');help.className='watch-help';
   const helpLink=node('a','Suporte ↗');helpLink.href='https://wa.me/5551980884360';helpLink.target='_blank';helpLink.rel='noopener noreferrer';help.append(node('strong','Precisa de ajuda para assistir?'),helpLink);
   stage.append(toolbar,title,complete,cinema,access,help);
@@ -130,50 +130,16 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
  }
  function stopPlayers(){for(const timer of playerTimers)clearTimeout(timer);playerTimers=[];section.querySelectorAll('.watch-stage').forEach(stage=>stage.remove());}
  function support(){const link=node('a','Corrigir e-mail pelo suporte WhatsApp');link.href='https://wa.me/5551980884360';link.target='_blank';link.rel='noopener noreferrer';return link;}
- async function downloadPanel(card,purchase,version){
-  const disclosure=document.createElement('details');disclosure.className='purchase-download';
-  const toggle=node('summary','Solicitar acesso pelo Google Drive');
-  disclosure.append(toggle);card.append(disclosure);
-  const windowPanel=document.createElement('section');windowPanel.className='drive-request-window';windowPanel.hidden=true;windowPanel.id='drive-request-'+purchase.order.id;
-  toggle.setAttribute('aria-controls',windowPanel.id);
-  const close=button('Fechar ×',()=>{disclosure.open=false;toggle.focus();});close.className='button secondary drive-request-close';
-  const panel=document.createElement('section');panel.className='purchase-download-body';windowPanel.append(close,panel);section.append(windowPanel);
-  let initialized=false,loading=false;
-  async function refresh(){
+ async function previousDelivery(card,purchase,version){
+  try{
    const status=await post('/downloads/status',{order_id:purchase.order.id});
-   if(version!==revision||!panel.isConnected)return;
-   const seriesTitle=node('p',purchase.order.title);seriesTitle.className='drive-series-title';
-   panel.replaceChildren(node('h3','Download pelo Google Drive'),seriesTitle);
-   if(status.state==='not_requested'){
-    panel.append(node('p','Você pode enviar esta solicitação uma única vez por compra. Confira o e-mail que usará no Google Drive antes de confirmar. Depois do envio, qualquer correção deverá ser feita pelo suporte.'));
-    const form=document.createElement('form');form.className='account-form';
-    const label=node('label','E-mail para receber acesso');const input=document.createElement('input');input.type='email';input.name='destination_email';input.required=true;input.maxLength=254;input.autocomplete='email';label.append(input);
-    const confirmation=document.createElement('label');confirmation.className='drive-email-confirmation';const check=document.createElement('input');check.type='checkbox';check.required=true;confirmation.append(check,document.createTextNode('Conferi o e-mail. Alterações posteriores serão feitas somente pelo suporte.'));
-    const submit=node('button','Solicitar acesso para baixar');submit.type='submit';submit.className='button primary';
-    const message=node('p','');message.setAttribute('role','status');
-    form.append(label,confirmation,submit,message);form.onsubmit=async event=>{event.preventDefault();if(!form.reportValidity())return;submit.disabled=true;
-     try{await post('/downloads/request',{order_id:purchase.order.id,email:input.value.trim()});if(version===revision)await refresh();}
-     catch{message.textContent='Não foi possível registrar a solicitação. Confira o e-mail e sua sessão. Se já informou um destino, procure o suporte.';submit.disabled=false;}
-    };panel.append(form);
-   }else{
-    panel.append(node('p','E-mail de destino: '+status.destination_email));
-    if(status.available){
+   if(version!==revision||!card.isConnected||!status.available)return;
      const url=new URL(status.url);
      if(url.origin!=='https://drive.google.com'||!/^\/file\/d\/[A-Za-z0-9_-]{10,200}\/view$/.test(url.pathname)||url.search||url.hash)throw Error('Invalid download URL');
-     panel.append(node('p',status.warning));const link=node('a','Abrir no Google Drive');link.href=url.href;link.className='button primary';link.target='_blank';link.rel='noopener noreferrer';panel.append(link);
-    }else panel.append(node('p','Solicitação já enviada. Aguarde a liberação para o e-mail informado. Para corrigir o e-mail ou resolver algum problema, fale com o suporte.'));
-    panel.append(button('Consultar status',refresh),support());
-   }
-  }
-  disclosure.addEventListener('toggle',async()=>{
-   windowPanel.hidden=!disclosure.open;
-   if(!disclosure.open)return;
-   for(const other of section.querySelectorAll('.purchase-download[open]'))if(other!==disclosure)other.open=false;
-   if(initialized||loading)return;
-   loading=true;panel.replaceChildren(node('p','Consultando sua solicitação…'));
-   try{await refresh();initialized=true;}catch{if(version===revision)panel.replaceChildren(node('p','Não foi possível consultar o download agora. Feche e abra esta opção para tentar novamente.'));}
-   finally{loading=false;}
-  });
+   const link=node('a','Abrir arquivo liberado');
+   link.href=url.href;link.className='button secondary';link.target='_blank';link.rel='noopener noreferrer';
+   card.append(link);
+  }catch{ /* An unavailable historical file must not block playback. */ }
  }
  async function route(path,{focusSearch=false}={}){
   if(!['/assistir','/minhas-compras','/checkout'].includes(path))return false;
@@ -217,7 +183,7 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
      if(purchase.playback_allowed)info.append(button('Assistir',()=>play(card,purchase,version)));
      summary.append(cover,info);card.append(summary);purchasesGrid.append(card);
      if(purchase.playback_allowed&&requestedPlayback===purchase.order.id){requestedPlayback=null;await play(card,purchase,version);}
-     if(purchase.download_allowed)await downloadPanel(card,purchase,version);
+     if(purchase.download_allowed)void previousDelivery(card,purchase,version);
     }
     groupOtherPurchases(purchasesGrid);
    }else{
