@@ -8,13 +8,20 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
  document.querySelector('#main').append(section);
  const checkoutDialog=createCheckoutDialog({section,loadProduct,createCard,onDismiss(){++revision;clearTimeout(checkoutTimer);stopPlayers();location.hash='#/assistir';}});
  const pendingCheckouts=new Map();
+ let confirmationUntil=0;
+ function showConfirmedPurchase(){
+  clearTimeout(checkoutTimer);
+  confirmationUntil=Date.now()+5*60*1000;
+  if(location.hash==='#/minhas-compras')route('/minhas-compras');
+  else location.hash='#/minhas-compras';
+ }
  let requestedPlayback=null;
  window.addEventListener('shortflix:open-owned-purchase',event=>{
   checkoutDialog.close();
   requestedPlayback=event.detail?.order_id||null;
   if(location.hash==='#/minhas-compras')route('/minhas-compras');else location.hash='#/minhas-compras';
  });
- window.addEventListener('shortflix:account-change',()=>pendingCheckouts.clear());
+ window.addEventListener('shortflix:account-change',()=>{pendingCheckouts.clear();confirmationUntil=0;});
  const node=(tag,text)=>{const el=document.createElement(tag);el.textContent=text;return el;};
  const button=(label,action)=>{const el=node('button',label);el.className='button primary';el.type='button';el.onclick=async()=>{el.disabled=true;try{await action();}catch{section.append(node('p','Não foi possível continuar. Confira sua sessão e tente novamente.'));}finally{el.disabled=false;}};return el;};
  async function post(path,body){const me=await webRequest('/me');return webRequest(path,{method:'POST',body,csrf:me.csrf_token});}
@@ -167,8 +174,15 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
     for(const id of productIds){const item=await loadProduct(id);if(version!==revision)return true;const card=createCard(item);cards.push({title:item.title,card});grid.append(card);filterCards();}
     loaded=true;filterCards();
    }else if(path==='/minhas-compras'){
+    const confirmed=Date.now()<confirmationUntil;
+    if(confirmed){
+     const message=node('p','Pagamento confirmado! Sua série pode levar alguns minutinhos para aparecer em “Minhas compras”. Não precisa pagar novamente.');
+     message.className='checkout-status';
+     message.setAttribute('role','status');
+     section.append(message,button('Atualizar compras',()=>route('/minhas-compras')));
+    }
     const data=await webRequest('/purchases');if(version!==revision)return true;
-    if(!data.purchases.length)section.append(node('p','Você ainda não tem compras Web.'));
+    if(!confirmed&&!data.purchases.length)section.append(node('p','Você ainda não tem compras Web.'));
     const purchasesGrid=document.createElement('div');purchasesGrid.className='purchase-grid';section.append(purchasesGrid);
     for(const purchase of data.purchases){
      let item;try{item=await loadProduct(purchase.order.product_id);}catch{item={id:purchase.order.product_id,price:5};}
@@ -199,7 +213,7 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
   const productId=event.detail?.product_id;if(!/^mini_[a-f0-9]{12}$/.test(productId||'')){section.append(node('p','Escolha uma minissérie válida no catálogo.'));return;}
   try{if(!await checkoutDialog.open(productId,()=>version===revision))return;}catch{section.append(node('p','Não foi possível abrir os detalhes. Volte ao catálogo.'));return;}
   const renderPayment=data=>{if(version!==revision)return;
-   if(data.state==='paid'){location.hash='#/minhas-compras';return;}
+   if(data.state==='paid'){showConfirmedPurchase();return;}
    section.replaceChildren(node('h1','Pagar com PIX'));
    history.replaceState(null,'','#/checkout?serie='+encodeURIComponent(event.detail.product_id));
    section.append(node('p',data.simulated||data.environment==='sandbox'?data.pix_label:'Escaneie o QR Code ou use o PIX copia e cola.'),node('p',(Number(data.amount_cents)/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}).replace(/\u00a0/g,' ')+' • acesso por 7 dias após a confirmação'));
@@ -212,7 +226,7 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
    }
    const notice=node('p','Aguardando confirmação do pagamento.');notice.className='checkout-status';notice.setAttribute('role','status');section.append(notice);
    const checkStatus=async()=>{const result=await post('/purchases/status',{order_id:data.order_id});if(version!==revision)return;
-    if(result.state==='paid'){clearTimeout(checkoutTimer);location.hash='#/minhas-compras';}
+    if(result.state==='paid'){showConfirmedPurchase();}
     else if(result.state==='review_required'){clearTimeout(checkoutTimer);notice.textContent='Pagamento em análise. Procure o suporte; não pague novamente.';}
     else notice.textContent='Pagamento ainda pendente. O acesso será liberado após a confirmação.';
     return result.state;
@@ -246,7 +260,7 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
    const existing=pendingCheckouts.get(productId);
    if(existing){
     const state=await post('/purchases/status',{order_id:existing.order_id});if(version!==revision)return;
-    if(state.state==='paid'){location.hash='#/minhas-compras';return;}
+    if(state.state==='paid'){showConfirmedPurchase();return;}
     if(state.state==='review_required'){section.append(node('p','Pagamento em análise. Procure o suporte; não pague novamente.'));return;}
     renderPayment(existing);return;
    }
