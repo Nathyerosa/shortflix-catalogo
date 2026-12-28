@@ -1,4 +1,4 @@
-import {createWebCommerce} from './web-commerce.js?v=20261227-confirmed';
+import {createWebCommerce} from './web-commerce.js?v=20261228-player';
 import {normalize, money, prepareIndex, filterIndex, telegramUrl, whatsappUrl, bannerUrl, languageLabel,catalogDataPath} from "./catalog-core.js?v=20261030-recent";
 import {emptyCorrections,fetchCorrections,applyCorrections} from "./language-overrides.js?v=20261104-exclusions";
 import {createWebAccount,webRequest} from "./web-account.js?v=20261208-cart-all-titles";

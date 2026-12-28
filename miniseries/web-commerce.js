@@ -44,17 +44,46 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
   if(grid.querySelectorAll('.web-purchase-card').length>1){const heading=node('h2','Outras compras');heading.className='other-purchases-heading';active.after(heading);}
  }
  async function play(card,purchase,version){
-  const playback=await post('/playback',{order_id:purchase.order.id});
+  card.querySelector('.playback-error')?.remove();
+  try{await openPlayer(card,purchase,version);}
+  catch(error){
+   if(version!==revision||!card.isConnected)return;
+   const message=node('p',error.status===401?'Entre novamente com o e-mail da compra e abra Minhas compras.':
+    error.status===409?'Não conseguimos liberar o vídeo. Atualize Minhas compras. Se continuar, fale com o suporte.':
+    'Não foi possível abrir o vídeo. Tente pelo Chrome ou Safari atualizado, com data e hora automáticas.');
+   message.className='playback-error';message.setAttribute('role','alert');
+   const link=support();link.textContent='Falar com o suporte';
+   message.append(' Não pague novamente. ',link);
+   card.querySelector('.playback-error')?.remove();
+   card.append(message);
+  }
+ }
+ async function openPlayer(card,purchase,version){
+  async function authorize(){
+   const request=()=>post('/playback',{order_id:purchase.order.id});
+   try{return await request();}
+   catch(error){
+    if(version!==revision||!card.isConnected||!(error.status===403||error.status>=500||error instanceof TypeError))throw error;
+    return request();
+   }
+  }
+  const playback=await authorize();
   if(version!==revision||!card.isConnected)return;
   const frame=document.createElement('iframe');frame.className='watch-frame';
+  // Older servers sign for 120 seconds, capped at the purchase deadline.
+  const serverTime=response=>{
+   if(Number.isSafeInteger(response.issued_at))return response.issued_at*1000;
+   if(response.provider==='bunny'&&response.expires_at<response.access_expires_at)return (response.expires_at-120)*1000;
+   return Date.now();
+  };
   function authorizedUrl(playback){
    const url=new URL(playback.url),token=url.searchParams.get('token'),expires=url.searchParams.get('expires');
    if(playback.provider!=='bunny'||playback.enabled!==true||url.origin!=='https://player.mediadelivery.net'
     ||!/^\/embed\/[0-9]+\/[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(url.pathname)
-    ||url.username||url.password||url.hash||url.searchParams.size!==2||!/^[a-f0-9]{64}$/.test(token||'')
+    ||url.username||url.password||url.hash||Array.from(url.searchParams.keys()).length!==2||!/^[a-f0-9]{64}$/.test(token||'')
     ||!/^\d{1,12}$/.test(expires||'')||Number(expires)!==playback.expires_at
     ||playback.access_expires_at!==purchase.access_expires_at||Number(expires)>purchase.access_expires_at
-    ||Number(expires)*1000<=Date.now())throw Error('Invalid player authorization');
+    ||Number(expires)*1000<=serverTime(playback))throw Error('Invalid player authorization');
    // Override Bunny's unmuted-autoplay default: browsers can block it after
    // the asynchronous authorization request. Start through the player's control.
    url.searchParams.set('autoplay','false');url.searchParams.set('preload','false');url.searchParams.set('playsinline','true');
@@ -94,7 +123,7 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
     retry.disabled=true;
     hint.textContent='Renovando a reprodução…';
     try{
-     const fresh=await post('/playback',{order_id:purchase.order.id});
+     const fresh=await authorize();
      if(!stage.isConnected||version!==revision)return;
      frame.src=authorizedUrl(fresh);
      hint.textContent='Toque em reproduzir. '+guidance;
@@ -133,7 +162,7 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
   const helpLink=node('a','Suporte ↗');helpLink.href='https://wa.me/5551980884360';helpLink.target='_blank';helpLink.rel='noopener noreferrer';help.append(node('strong','Precisa de ajuda para assistir?'),helpLink);
   stage.append(toolbar,title,complete,cinema,access,help);
   card.append(stage);stage.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
-  playerTimers.push(setTimeout(()=>{stage.remove();if(version===revision)route('/minhas-compras');},Math.max(0,purchase.access_expires_at*1000-Date.now())));
+  playerTimers.push(setTimeout(()=>{stage.remove();if(version===revision)route('/minhas-compras');},Math.max(0,purchase.access_expires_at*1000-serverTime(playback))));
  }
  function stopPlayers(){for(const timer of playerTimers)clearTimeout(timer);playerTimers=[];section.querySelectorAll('.watch-stage').forEach(stage=>stage.remove());}
  function support(){const link=node('a','Corrigir e-mail pelo suporte WhatsApp');link.href='https://wa.me/5551980884360';link.target='_blank';link.rel='noopener noreferrer';return link;}
