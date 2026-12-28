@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://api.shortflix.com.br; style-src 'unsafe-inline'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>Confirmar e-mail | Shortflix</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:18px;background:#090b11;color:#fafafa;font:16px/1.55 system-ui,sans-serif;min-height:100svh;display:grid;place-items:center}
+main{width:min(100%,440px);padding:clamp(22px,6vw,36px);background:#171923;border:1px solid #343745;border-radius:20px}
+strong{color:#ff4965;font-size:22px;letter-spacing:.04em}h1{font-size:26px;line-height:1.2}p{color:#d6d8e3}button,input{width:100%;border-radius:10px;padding:14px;font:inherit;margin:10px 0}
+button{border:none;background:#c41e3a;color:white;font-weight:bold;cursor:pointer}button:disabled{opacity:.65}input{background:#090b11;color:white;border:1px solid #838699}a{color:#ff9bab}small{display:block;color:#b9bdcb;margin:12px 0}
+</style>
+<script defer src="confirmar-email.js"></script>
+</head>
+<body><main>
+<strong>SHORTFLIX</strong>
+<h1>Confirme seu e-mail</h1>
+<p role="status" id="notice">Confirme para entrar na sua conta e voltar à Shortflix.</p>
+<form hidden>
+<label hidden>E-mail do cadastro<input type="email" autocomplete="email" maxlength="254"></label>
+<button>Confirmar e continuar</button>
+</form>
+<noscript>Ative o JavaScript ou digite o código de seis dígitos na tela do cadastro.</noscript>
+<small>Se você não solicitou este cadastro ou acesso, feche esta página.</small>
+<a href="./#/conta/login">Entrar com senha</a>
+</main></body></html>
