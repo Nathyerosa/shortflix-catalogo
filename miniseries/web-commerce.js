@@ -205,10 +205,28 @@ export function createWebCommerce({loadProduct,createCard,show,orderProductIds})
    }else if(path==='/minhas-compras'){
     const confirmed=Date.now()<confirmationUntil;
     if(confirmed){
-     const message=node('p','Pagamento confirmado! Sua série pode levar alguns minutinhos para aparecer em “Minhas compras”. Não precisa pagar novamente.');
-     message.className='checkout-status';
+     const message=document.createElement('section');
+     message.className='purchase-confirmation';
+     message.style.cssText='max-width:600px;margin:16px 0 24px;padding:18px;border:1px solid #354353;border-radius:14px;background:#141923;line-height:1.5';
      message.setAttribute('role','status');
-     section.append(message,button('Atualizar compras',()=>route('/minhas-compras')));
+     const title=node('strong','✓ Pagamento confirmado!');
+     title.style.cssText='color:#75e4ae;font-size:18px';
+     const guide=node('p','Suas minisséries ficam na aba ');
+     guide.append(node('strong','Minhas compras'),'. Para assistir, toque em “Assistir” abaixo da capa.');
+     const warning=node('p','');
+     warning.style.margin='12px 0';
+     const label=node('strong','ATENÇÃO: ');
+     label.style.color='#ffd080';
+     warning.append(label,'Devido ao grande número de solicitações, as minisséries podem levar alguns minutinhos para aparecer. Aguarde um pouco e toque em “Atualizar compras”. Se ainda não aparecerem, envie uma mensagem pelo botão de suporte abaixo. Não é preciso pagar novamente.');
+     const actions=document.createElement('div');
+     actions.style.cssText='display:flex;flex-wrap:wrap;gap:10px';
+     const help=support();
+     help.className='button secondary';
+     help.textContent='Suporte pelo WhatsApp ↗';
+     help.style.cssText='text-align:center;white-space:normal';
+     actions.append(button('Atualizar compras',()=>route('/minhas-compras')),help);
+     message.append(title,guide,warning,actions);
+     section.append(message);
     }
     const data=await webRequest('/purchases');if(version!==revision)return true;
     if(!confirmed&&!data.purchases.length)section.append(node('p','Você ainda não tem compras Web.'));
